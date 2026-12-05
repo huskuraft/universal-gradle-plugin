@@ -2,10 +2,6 @@ package dev.huskuraft.universal.gradle
 
 import com.github.jengelman.gradle.plugins.shadow.ShadowPlugin
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import dev.huskuraft.minecraft.gradle.publish.ChangelogFormat
-import dev.huskuraft.minecraft.gradle.publish.ModPublishPlugin
-import dev.huskuraft.minecraft.gradle.publish.ModPublishingExtension
-import dev.huskuraft.minecraft.gradle.publish.Release
 import dev.huskuraft.universal.gradle.task.JarModificationTask
 import dev.huskuraft.universal.gradle.task.modification.fabric.*
 import dev.huskuraft.universal.gradle.task.modification.forge.ForgeAnnotationModification
@@ -38,7 +34,6 @@ class UniversalPlugin implements Plugin<Project> {
 
             registerTasks(project)
 
-            setupReleases(project)
             setupTargets(project)
         }
 
@@ -114,36 +109,6 @@ class UniversalPlugin implements Plugin<Project> {
                 value.set(authorsList)
             }
             if (!value.present || value.get().isEmpty()) throw new IllegalStateException("'${property}' in properties or '${property.replace("mod.", "")}' in universal configuration not found ")
-        }
-
-        ['mod.changelog': extension.changelog,].forEach { property, value ->
-            if (!value.present && project.properties.containsKey(property)) {
-                value.set(project.properties.get(property) as String)
-            }
-            if (!value.present) {
-                value.set("")
-            }
-        }
-
-        ['mod.changelogFormat': extension.changelogFormat,].forEach { property, value ->
-            if (!value.present && project.properties.containsKey(property)) {
-                value.set(project.properties.get(property) as String)
-            }
-            if (!value.present) {
-                value.set("markdown") // Default to markdown
-            }
-        }
-
-        ['mod.modrinth.id'   : extension.modrinth.id,
-         'mod.modrinth.token': extension.modrinth.token,].forEach { property, value ->
-            if (!value.present) value.set(project.properties.get(property) as String)
-            if (!value.present) project.logger.warn("'${property}' in properties or '${property.replace("mod.", "")}' in universal configuration not found, skipping modrinth publication")
-        }
-
-        ['mod.curseforge.id'   : extension.curseforge.id,
-         'mod.curseforge.token': extension.curseforge.token,].forEach { property, value ->
-            if (!value.present) value.set(project.properties.get(property) as String)
-            if (!value.present) project.logger.warn("'${property}' in properties or '${property.replace("mod.", "")}' in universal configuration not found, skipping curseforge publication")
         }
 
         extension.group.set(project.group as String)
@@ -257,84 +222,8 @@ class UniversalPlugin implements Plugin<Project> {
         project.tasks.named("jar", task -> task.setEnabled(false))
     }
 
-    private static void setupReleases(Project project) {
-        project.pluginManager.apply(ModPublishPlugin.class)
-
-        def extension = project.extensions.getByType(UniversalExtension.class)
-        def publishExtension = project.extensions.getByType(ModPublishingExtension.class)
-
-        def mod = createMod(extension)
-
-        publishExtension.publications {
-            it.register('release') { publication ->
-                publication.modId.set(mod.id)
-                publication.modName.set(mod.name)
-                def releaseType = extractReleaseType(project.version as String)
-                switch (releaseType) {
-                    case 'dev':
-                    case 'snapshot':
-                    case 'alpha':
-                        publication.channel.set(Release.ALPHA)
-                        break
-                    case 'rc':
-                    case 'pre':
-                    case 'beta':
-                        publication.channel.set(Release.BETA)
-                        break
-                    default:
-                        publication.channel.set(Release.RELEASE)
-                        break
-                }
-                publication.artifacts {
-                    extension.targets.get().forEach { minecraft, apis ->
-                        def targetName = getTargetName(minecraft, apis)
-                        it.register('artifact' + targetName) { artifact ->
-                            artifact.title.set("${mod.name} ${mod.version}")
-                            artifact.minecraft.set(minecraft)
-                            artifact.loaders.set(apis.collect { it.replace('-api', '') })
-                            artifact.relations {
-                            }
-                            def transformJarMinecraftTarget = "transform" + targetName + "ModJar"
-                            artifact.from(project.tasks.named(transformJarMinecraftTarget, JarModificationTask.class))
-                        }
-                    }
-                }
-                publication.changelog {
-                    it.format.set(parseChangelogFormat(extension.changelogFormat.get()))
-                    it.content.set(extension.changelog.get())
-                }
-            }
-        }
-
-        publishExtension.repositories {
-            it.curseforge {
-                it.authToken.set(extension.curseforge.token)
-                it.projectId.set(extension.curseforge.id)
-            }
-            it.modrinth {
-                it.authToken.set(extension.modrinth.token)
-                it.projectId.set(extension.modrinth.id)
-            }
-        }
-    }
-
     static String getTargetName(List<String> minecraft, List<String> apis) {
         return minecraft.last.replace('.', '').replace('-', '').toUpperCase() + apis.collect { API_NAME_MAP[it] }.join('')
-    }
-
-    /**
-     * Extracts the release type (e.g., alpha, beta, rc) from a semantic version string.
-     *
-     * @param version The semantic version string (e.g., "1.0.0-alpha.1").
-     * @return The release type (e.g., "alpha"), or null if no release type is found.
-     */
-    static String extractReleaseType(String version) {
-        // Regex to match the release type in a semantic version string
-        def matcher = version =~ /(\d+\.\d+\.\d+)-(alpha|beta|rc|pre|dev|snapshot)\.?\d*/
-        if (matcher.find()) {
-            return matcher.group(2) // Return the release type (e.g., "alpha")
-        }
-        return null // No release type found
     }
 
     static Mod createMod(UniversalExtension extension) {
@@ -352,20 +241,6 @@ class UniversalPlugin implements Plugin<Project> {
             extension.supportUrl.get(),)
     }
 
-    static ChangelogFormat parseChangelogFormat(String format) {
-        switch (format?.toLowerCase()) {
-            case 'html':
-                return ChangelogFormat.HTML
-            case 'markdown':
-            case 'md':
-                return ChangelogFormat.MARKDOWN
-            case 'text':
-            case 'txt':
-                return ChangelogFormat.TEXT
-            default:
-                return ChangelogFormat.MARKDOWN // Default to markdown
-        }
-    }
 
 
 }

@@ -24,7 +24,6 @@ UniversalPlugin (Main Entry Point)
     │   ├── ShadowJar (JAR packaging)
     │   └── JarModificationTask (Platform-specific transformations)
     ├── Target Setup (Per-platform builds)
-    ├── Publishing Integration (Modrinth, CurseForge)
     └── Modification System
         ├── Fabric Modifications
         ├── Forge Modifications
@@ -48,12 +47,11 @@ UniversalPlugin (Main Entry Point)
 **Responsibility**: Main plugin entry point that orchestrates the entire build process.
 
 **Key Functions**:
-- Applies necessary Gradle plugins (JavaLibrary, Shadow, ModPublish)
+- Applies necessary Gradle plugins (JavaLibrary, Shadow)
 - Creates the `universal {}` DSL extension
 - Sets up properties from `gradle.properties` or DSL
 - Registers build tasks
 - Configures target platforms
-- Integrates with publishing platforms
 
 **Critical Flow**:
 1. Plugin applied to project
@@ -61,7 +59,6 @@ UniversalPlugin (Main Entry Point)
 3. Properties validated and resolved
 4. Tasks registered for each target platform
 5. Modifications configured per loader type
-6. Publishing configured for distribution
 
 ### 2. UniversalExtension (`UniversalExtension.groovy`)
 
@@ -72,7 +69,6 @@ UniversalPlugin (Main Entry Point)
 - **Environment**: `both`, `client`, or `server`
 - **URLs**: `primaryUrl`, `sourcesUrl`, `supportUrl`
 - **Targets**: Map of Minecraft versions to loader APIs
-- **Publishing**: Modrinth and CurseForge credentials
 
 **Example Usage**:
 ```groovy
@@ -88,11 +84,6 @@ universal {
         ['1.20.1']: ['fabric-api', 'forge-api'],
         ['1.21.1']: ['fabric-api', 'neoforge-api']
     ]
-    
-    modrinth {
-        token = project.findProperty('modrinth.token')
-        id = 'AbCdEfGh'
-    }
 }
 ```
 
@@ -272,20 +263,6 @@ Similar to Forge but adapted for NeoForge's API:
 - Thread-safe singleton pattern with lazy initialization
 - Configurable cache duration (default: 24 hours)
 
-### 8. Publishing Integration
-
-The plugin integrates with the **ModPublishPlugin** to automate distribution:
-
-**Supported Platforms**:
-- **Modrinth**: Modern Minecraft mod hosting
-- **CurseForge**: Traditional mod hosting platform
-
-**Features**:
-- Automatic artifact creation per target
-- Version channel detection (alpha, beta, release)
-- Metadata propagation from universal configuration
-- Per-platform JAR uploads with correct loader tags
-
 ## Build Process Flow
 
 ### 1. Configuration Phase
@@ -333,20 +310,6 @@ For each target:
         └── Rename modifications (resource files)
     ↓
 All artifacts ready for distribution
-```
-
-### 4. Publishing
-
-```
-transformModJar (All targets completed)
-    ↓
-publishToModrinth / publishToCurseForge
-    ↓
-For each target:
-    Upload JAR with correct:
-        ├── Minecraft version tag
-        ├── Loader tags (fabric, forge, etc.)
-        └── Release channel (alpha, beta, release)
 ```
 
 ## Key Design Patterns
@@ -518,7 +481,6 @@ src/test/groovy/
 - **Gradle API**: Plugin infrastructure
 - **Groovy**: DSL and scripting
 - **Shadow Plugin**: JAR shading and merging
-- **ModPublish Plugin**: Publishing automation
 
 ### Transformation Libraries
 - **ASM 9.5**: Bytecode manipulation for annotations
@@ -570,16 +532,6 @@ universal {
         ['1.20.6']: ['fabric-api', 'neoforge-api'],
         ['1.21.1']: ['fabric-api', 'neoforge-api']
     ]
-    
-    modrinth {
-        token = project.findProperty('modrinth.token')
-        id = 'AbCdEfGh'
-    }
-    
-    curseforge {
-        token = project.findProperty('curseforge.token')
-        id = '123456'
-    }
 }
 ```
 
@@ -597,11 +549,6 @@ mod.environment=both
 mod.primaryUrl=https://example.com
 mod.sourcesUrl=https://github.com/example/mymod
 mod.supportUrl=https://github.com/example/mymod/issues
-
-mod.modrinth.id=AbCdEfGh
-mod.modrinth.token=${MODRINTH_TOKEN}
-mod.curseforge.id=123456
-mod.curseforge.token=${CURSEFORGE_TOKEN}
 ```
 
 ## Common Tasks
@@ -614,16 +561,6 @@ mod.curseforge.token=${CURSEFORGE_TOKEN}
 ### Build for Specific Target
 ```bash
 ./gradlew transform1201FabricModJar
-```
-
-### Publish to Modrinth
-```bash
-./gradlew publishToModrinth
-```
-
-### Publish to CurseForge
-```bash
-./gradlew publishToCurseForge
 ```
 
 ### Clean Build
@@ -647,17 +584,14 @@ mod.curseforge.token=${CURSEFORGE_TOKEN}
 **Issue**: Modification not applying
 - **Solution**: Check that the modification's `appliesTo()` matches the file path correctly
 
-**Issue**: Publishing fails
-- **Solution**: Verify tokens are set and have correct permissions
 
 ## Best Practices
 
 1. **Version Consistency**: Keep common-api version synchronized across all dependencies
 2. **Target Selection**: Only include targets you actively test and support
 3. **Environment Setting**: Use `both` unless you have specific client/server-only features
-4. **Secret Management**: Store tokens in environment variables, not in code
-5. **Build Testing**: Test builds for each target before publishing
-6. **Documentation**: Keep changelogs and documentation updated for multi-platform features
+4. **Build Testing**: Test builds for each target before releasing
+5. **Documentation**: Keep documentation updated for multi-platform features
 
 ## Future Enhancements
 

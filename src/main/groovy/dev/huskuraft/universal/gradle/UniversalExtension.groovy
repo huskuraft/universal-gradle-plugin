@@ -1,13 +1,11 @@
 package dev.huskuraft.universal.gradle
 
 import groovy.transform.Internal
-import org.gradle.api.Action
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Nested
 
 import javax.inject.Inject
 
@@ -54,19 +52,6 @@ abstract class UniversalExtension {
     @Input
     abstract Property<URI> getSupportUrl()
 
-    @Input
-    abstract Property<String> getChangelog()
-
-    @Input
-    abstract Property<String> getChangelogFormat()
-
-    @Nested
-    abstract Modrinth getModrinth()
-
-    @Nested
-    @Internal
-    abstract CurseForge getCurseforge()
-
     void splitTargets() {
         getSplitTargets().set(true)
     }
@@ -75,32 +60,9 @@ abstract class UniversalExtension {
         getTargets().set(targets)
     }
 
-    void modrinth(Action<? super Modrinth> action) {
-        action.execute(getModrinth())
-    }
-
-    void curseforge(Action<? super CurseForge> action) {
-        action.execute(getCurseforge())
-    }
-
     @Inject
     UniversalExtension(ObjectFactory objectFactory) {
         this.objectFactory = objectFactory
     }
 
-    abstract static class Modrinth {
-        @Input
-        abstract Property<String> getId()
-
-        @Input
-        abstract Property<String> getToken()
-    }
-
-    abstract static class CurseForge {
-        @Input
-        abstract Property<String> getId()
-
-        @Input
-        abstract Property<String> getToken()
-    }
 }

@@ -58,28 +58,6 @@ mod.sourcesUrl=https://github.com/huskuraft/universal-api
 mod.supportUrl=https://github.com/huskuraft/universal-api/issues
 ```
 
-Optional properties:
-
-```groovy
-universal {
-    modrinth {
-        token = ''
-        id = 'AbCdEfGh'
-    }
-    curseforge {
-        token = ''
-        id = '123456'
-    }
-}
-```
-
-```properties
-mod.modrinth.id=AbCdEfGh
-mod.modrinth.token=
-mod.curseforge.id=123456
-mod.curseforge.token=
-```
-
 4. Add targets of Minecraft and APIs to `universal {}` configuration.
 
 ```groovy
