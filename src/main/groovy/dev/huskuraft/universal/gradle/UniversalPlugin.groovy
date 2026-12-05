@@ -2,6 +2,7 @@ package dev.huskuraft.universal.gradle
 
 import com.github.jengelman.gradle.plugins.shadow.ShadowPlugin
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import dev.huskuraft.universal.gradle.targets.TargetIndex
 import dev.huskuraft.universal.gradle.task.JarModificationTask
 import dev.huskuraft.universal.gradle.task.modification.fabric.*
 import dev.huskuraft.universal.gradle.task.modification.forge.ForgeAnnotationModification
@@ -64,19 +65,52 @@ class UniversalPlugin implements Plugin<Project> {
 
         def commonApi = commonApiSet.iterator().next()
 
-        def extension = project.extensions.getByType(UniversalExtension.class)
+        def integrations = project.configurations.named('implementation').get().dependencies.findAll {
+            it.group == 'dev.huskuraft.universal' && it.name.endsWith('-plugin-api')
+        }
+        def mismatch = integrations.find { it.version != commonApi.version }
+        if (mismatch != null) {
+            throw new IllegalStateException("${mismatch.name}:${mismatch.version} in implementation should match common-api:${commonApi.version}")
+        }
 
-        if (extension.targets.get().isEmpty()) {
+        def extension = project.extensions.getByType(UniversalExtension.class)
+        def targets = extension.targets.get()
+        def targetIndex = targets.isEmpty() || !integrations.isEmpty() ? getTargetIndex(project, commonApi.version) : null
+        if (targets.isEmpty()) {
+            targets = targetIndex.getTargets(extension.minecraftFrom.getOrNull(), extension.minecraftTo.getOrNull(), extension.loaders.get())
+        }
+
+        if (targets.isEmpty()) {
             throw new IllegalStateException("No universal targets found in universal configuration")
         }
 
-        extension.targets.get().forEach { minecraft, apis ->
+        targets.forEach { minecraft, apis ->
             apis.forEach { api ->
                 setupTarget(project, getTargetName(minecraft, apis), minecraft.first, api, commonApi.version)
+            }
+            integrations.forEach { integration ->
+                setupIntegration(project, getTargetName(minecraft, apis), minecraft.first, apis, integration.name, targetIndex, commonApi.version)
             }
         }
     }
 
+    private static TargetIndex getTargetIndex(Project project, String apiVersion) {
+        def dependency = project.dependencies.create("dev.huskuraft.universal:common-api:${apiVersion}:targets@json")
+        return TargetIndex.parse(project.configurations.detachedConfiguration(dependency).singleFile.text)
+    }
+
+    private static void setupIntegration(Project project, String targetName, String minecraftId, List<String> apis, String integration, TargetIndex targetIndex, String apiVersion) {
+        def deps = ["dev.huskuraft.universal:${integration}:${apiVersion}" as String]
+        apis.collect { targetIndex.getBridgeArtifact(integration, it - '-api', minecraftId) }.findAll().unique().forEach { bridge ->
+            deps.add("dev.huskuraft.universal:${bridge}:${apiVersion}:${minecraftId}" as String)
+        }
+
+        def shadowJarTargetTask = project.tasks.named("shadow" + targetName + "ModJar", ShadowJar.class).get()
+        deps.forEach { dep ->
+            project.dependencies.add(targetName.uncapitalize() + "CompileOnly", dep)
+            shadowJarTargetTask.dependencyFilter.include(shadowJarTargetTask.dependencyFilter.dependency(dep))
+        }
+    }
 
     private static void setupProperties(Project project) {
         def extension = project.extensions.getByType(UniversalExtension.class)
@@ -240,7 +274,6 @@ class UniversalPlugin implements Plugin<Project> {
             extension.sourcesUrl.get(),
             extension.supportUrl.get(),)
     }
-
 
 
 }

@@ -6,6 +6,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
 
 import javax.inject.Inject
 
@@ -21,6 +22,17 @@ abstract class UniversalExtension {
 
     @Input
     abstract MapProperty<List<String>, List<String>> getTargets()
+
+    @Input
+    @Optional
+    abstract Property<String> getMinecraftFrom()
+
+    @Input
+    @Optional
+    abstract Property<String> getMinecraftTo()
+
+    @Input
+    abstract ListProperty<String> getLoaders()
 
     @Input
     abstract Property<Boolean> getSplitTargets()
@@ -60,9 +72,17 @@ abstract class UniversalExtension {
         getTargets().set(targets)
     }
 
+    void minecraft(Map<String, String> range) {
+        getMinecraftFrom().set(range.from)
+        getMinecraftTo().set(range.to)
+    }
+
+    void loaders(String... loaders) {
+        getLoaders().addAll(loaders)
+    }
+
     @Inject
     UniversalExtension(ObjectFactory objectFactory) {
         this.objectFactory = objectFactory
     }
-
 }

@@ -68,7 +68,13 @@ UniversalPlugin (Main Entry Point)
 - **Mod Metadata**: `id`, `name`, `description`, `authors`, `license`
 - **Environment**: `both`, `client`, or `server`
 - **URLs**: `primaryUrl`, `sourcesUrl`, `supportUrl`
-- **Targets**: Map of Minecraft versions to loader APIs
+- **Targets**: by default one jar per loader jar version in the index Universal API publishes as
+  `common-api:<version>:targets@json` (`TargetIndex`), holding every loader it has there. The optional
+  `minecraft from: '<version>', to: '<version>'` and `loaders` narrow that. A hand-written `targets`
+  map of Minecraft versions to loader APIs (one jar per key) replaces it
+- **Integrations**: `dev.huskuraft.universal:*-plugin-api` dependencies in `implementation`, at
+  `common-api`'s version: every jar carries the interfaces, with the bridge of each loader that has
+  one (`setupIntegration`). Bridge names come from the index, never from naming conventions
 
 **Example Usage**:
 ```groovy
@@ -284,7 +290,7 @@ For each target (Minecraft version + Loader):
 ```
 Create configuration: <target>CompileOnly
     ↓
-Add dependencies: common-api + platform-api
+Add dependencies: common-api + platform-api (+ integration interfaces and bridges)
     ↓
 Register shadow<Target>ModJar (ShadowJar)
     ↓
@@ -364,6 +370,8 @@ dev.huskuraft.universal.gradle/
 │       └── neoforge/               # NeoForge-specific modifications
 │           ├── NeoForgeModTomlModification.java
 │           └── NeoForgeAnnotationModification.java
+├── targets/
+│   └── TargetIndex.groovy          # Universal API targets index (common-api:<version>:targets@json)
 ├── transformer/
 │   └── JsonTransformer.groovy      # Shadow plugin JSON transformer
 └── versioning/
