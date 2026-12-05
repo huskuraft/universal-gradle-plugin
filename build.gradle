@@ -39,8 +39,9 @@ dependencies {
     implementation "com.gradleup.shadow:com.gradleup.shadow.gradle.plugin:8.3.6"
     implementation "org.apache.ant:ant:1.10.15"
 
-    implementation 'org.ow2.asm:asm:9.5'
-    implementation 'org.ow2.asm:asm-commons:9.5'
+    // newer than shadow's own, so its relocation reads Java 25 classes (Minecraft 26.1+)
+    implementation 'org.ow2.asm:asm:9.11.1'
+    implementation 'org.ow2.asm:asm-commons:9.11.1'
 
     implementation 'com.google.code.gson:gson:2.8.9'
 
